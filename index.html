@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>本地账本</title>
+    <script>
+      if (window.location.protocol === "file:") {
+        window.location.replace("http://127.0.0.1:4173/");
+      }
+    </script>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">账</span>
+          <div>
+            <strong>本地账本</strong>
+            <span>多来源消费概览</span>
+          </div>
+        </div>
+
+        <nav class="primary-nav" aria-label="主导航">
+          <button class="nav-item" type="button" data-view="data">
+            <span class="nav-index">01</span>
+            <i data-lucide="file-up" aria-hidden="true"></i>
+            <span>数据导入及分类</span>
+            <span class="nav-badge" id="dataNavBadge" hidden></span>
+          </button>
+          <button class="nav-item" type="button" data-view="overview">
+            <span class="nav-index">02</span>
+            <i data-lucide="layout-dashboard" aria-hidden="true"></i>
+            <span>消费概览</span>
+          </button>
+          <button class="nav-item" type="button" data-view="analysis">
+            <span class="nav-index">03</span>
+            <i data-lucide="chart-no-axes-combined" aria-hidden="true"></i>
+            <span>消费分析</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <span class="storage-dot" aria-hidden="true"></span>
+          <div>
+            <strong id="storageState">本地存储</strong>
+            <span id="storageDetail">等待导入账单</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="page-heading">
+            <span class="eyebrow" id="pageEyebrow">本地账单</span>
+            <h1 id="pageTitle">消费概览</h1>
+            <p id="pageSubtitle">暂无账单数据</p>
+          </div>
+
+          <div class="topbar-actions">
+            <button
+              class="button button-secondary settings-trigger"
+              id="settingsTrigger"
+              type="button"
+              title="基本设置"
+            >
+              <i data-lucide="settings-2" aria-hidden="true"></i>
+              <span>设置</span>
+            </button>
+
+            <label class="month-control" id="monthControl">
+              <i data-lucide="calendar-days" aria-hidden="true"></i>
+              <span class="sr-only">选择月份</span>
+              <select id="monthSelect" aria-label="选择月份"></select>
+              <i class="select-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+            </label>
+
+            <label class="button button-primary" id="importTrigger" for="fileInput" tabindex="0">
+              <i data-lucide="upload" aria-hidden="true"></i>
+              <span>导入账单</span>
+            </label>
+          </div>
+        </header>
+
+        <section class="page-content" id="appContent" aria-live="polite"></section>
+      </main>
+    </div>
+
+    <input
+      id="fileInput"
+      class="file-input-hidden"
+      type="file"
+      accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+    />
+
+    <dialog class="modal" id="editDialog">
+      <form class="modal-card" id="editForm">
+        <header class="modal-header">
+          <div>
+            <span class="eyebrow">分类确认</span>
+            <h2>设置消费分类</h2>
+          </div>
+          <button
+            class="icon-button"
+            id="editClose"
+            type="button"
+            aria-label="关闭分类弹窗"
+            title="关闭"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div class="transaction-summary" id="editTransactionSummary"></div>
+
+        <div class="form-grid is-single">
+          <label class="field">
+            <span>消费分类</span>
+            <select id="editMainCategory" required></select>
+          </label>
+        </div>
+
+        <footer class="modal-actions">
+          <button class="button button-secondary" id="editCancel" type="button">取消</button>
+          <button class="button button-primary" type="submit">
+            <i data-lucide="check" aria-hidden="true"></i>
+            <span>保存分类</span>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="settingsDialog">
+      <form class="modal-card" id="settingsForm">
+        <header class="modal-header">
+          <div>
+            <span class="eyebrow">基本设置</span>
+            <h2>小额消费阈值</h2>
+          </div>
+          <button
+            class="icon-button"
+            id="settingsClose"
+            type="button"
+            aria-label="关闭基本设置"
+            title="关闭"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <label class="field threshold-field">
+          <span>待分类金额不超过</span>
+          <span class="number-input-wrap">
+            <span>¥</span>
+            <input
+              id="thresholdInput"
+              type="number"
+              min="0"
+              step="0.01"
+              inputmode="decimal"
+              autocomplete="off"
+            />
+            <span>元</span>
+          </span>
+        </label>
+        <p class="settings-preview" id="settingsPreview"></p>
+
+        <label class="field analysis-default-field">
+          <span>默认分析模式</span>
+          <select id="defaultAnalysisMode">
+            <option value="auto">每次分析前询问</option>
+            <option value="structure">看懂钱花到哪里</option>
+            <option value="adjustment">发现可调整空间</option>
+          </select>
+        </label>
+
+        <section class="danger-zone">
+          <div>
+            <strong>数据管理</strong>
+            <span>清除全部账单、分类记录和本地设置</span>
+          </div>
+          <button class="button button-danger" id="openClearDialog" type="button">
+            <i data-lucide="trash-2" aria-hidden="true"></i>
+            <span>清除全部数据</span>
+          </button>
+        </section>
+
+        <footer class="modal-actions">
+          <button class="button button-secondary" id="settingsCancel" type="button">取消</button>
+          <button class="button button-primary" type="submit">
+            <i data-lucide="check" aria-hidden="true"></i>
+            <span>保存设置</span>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="modal clear-data-modal" id="clearDataDialog">
+      <div class="modal-card">
+        <header class="modal-header">
+          <div>
+            <span class="eyebrow">数据管理</span>
+            <h2>清除全部数据</h2>
+          </div>
+          <button
+            class="icon-button"
+            id="clearDataClose"
+            type="button"
+            aria-label="关闭清除确认"
+            title="关闭"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div class="clear-data-warning" id="clearDataSummary"></div>
+        <p class="clear-data-note">此操作无法撤销。</p>
+
+        <footer class="modal-actions">
+          <button class="button button-secondary" id="clearDataCancel" type="button">取消</button>
+          <button class="button button-danger" id="clearDataConfirm" type="button">
+            <i data-lucide="trash-2" aria-hidden="true"></i>
+            <span>确认清除</span>
+          </button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog class="modal analysis-mode-modal" id="analysisModeDialog">
+      <form class="modal-card" id="analysisModeForm">
+        <header class="modal-header">
+          <div>
+            <span class="eyebrow">消费分析</span>
+            <h2>选择分析目标</h2>
+          </div>
+          <button
+            class="icon-button"
+            id="analysisModeClose"
+            type="button"
+            aria-label="关闭分析模式选择"
+            title="关闭"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div class="analysis-mode-options">
+          <label class="analysis-mode-option">
+            <input type="radio" name="analysisMode" value="structure" checked />
+            <span class="analysis-mode-icon">
+              <i data-lucide="chart-pie" aria-hidden="true"></i>
+            </span>
+            <span>
+              <strong>看懂钱花到哪里</strong>
+              <small>分类结构、月度变化、主要商户和大额交易</small>
+            </span>
+          </label>
+          <label class="analysis-mode-option">
+            <input type="radio" name="analysisMode" value="adjustment" />
+            <span class="analysis-mode-icon">
+              <i data-lucide="scan-search" aria-hidden="true"></i>
+            </span>
+            <span>
+              <strong>发现可调整空间</strong>
+              <small id="adjustmentModeHint">关注弹性支出、持续增长和高频小额消费</small>
+            </span>
+          </label>
+        </div>
+
+        <label class="remember-mode">
+          <input id="rememberAnalysisMode" type="checkbox" />
+          <span>记住本次选择，下次直接使用</span>
+        </label>
+
+        <footer class="modal-actions">
+          <button class="button button-secondary" id="analysisModeCancel" type="button">取消</button>
+          <button class="button button-primary" type="submit">
+            <i data-lucide="arrow-right" aria-hidden="true"></i>
+            <span>开始分析</span>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="modal batch-modal" id="batchDialog">
+      <div class="batch-modal-card">
+        <header class="modal-header batch-modal-header">
+          <div>
+            <span class="eyebrow">待分类批量处理</span>
+            <h2 id="batchTitle">待分类交易</h2>
+          </div>
+          <button
+            class="icon-button"
+            id="batchClose"
+            type="button"
+            aria-label="关闭批量分类"
+            title="关闭"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div class="batch-undo-bar" id="batchUndoBar" hidden>
+          <span id="batchUndoText"></span>
+          <button class="batch-undo-button" id="batchUndoButton" type="button">撤销本次操作</button>
+        </div>
+
+        <div class="batch-layout">
+          <section class="batch-list-panel">
+            <div class="batch-toolbar">
+              <label class="batch-search">
+                <i data-lucide="search" aria-hidden="true"></i>
+                <input id="batchSearch" type="search" placeholder="搜索交易对方或商品" />
+              </label>
+              <select id="batchSourceFilter" aria-label="筛选账单来源">
+                <option value="all">全部来源</option>
+                <option value="wechat">微信</option>
+                <option value="alipay">支付宝</option>
+                <option value="bank">银行</option>
+              </select>
+              <button class="button button-secondary" id="batchSelectVisible" type="button">
+                全选当前结果
+              </button>
+              <button class="button button-secondary" id="batchClearSelection" type="button">
+                清空
+              </button>
+            </div>
+            <div class="batch-list" id="batchList"></div>
+          </section>
+
+          <aside class="batch-action-panel">
+            <div class="batch-selection-summary">
+              <span>已选择</span>
+              <strong id="batchSelectedCount">0 笔</strong>
+              <span id="batchSelectedAmount">¥0.00</span>
+            </div>
+
+            <div class="form-grid is-single batch-category-fields">
+              <label class="field">
+                <span>消费分类</span>
+                <select id="batchMainCategory"></select>
+              </label>
+            </div>
+
+            <button class="button button-secondary category-manage-toggle" id="batchCategoryManageToggle" type="button">
+              <i data-lucide="settings-2" aria-hidden="true"></i>
+              <span>管理分类</span>
+            </button>
+
+            <section class="category-management" id="batchCategoryManager" hidden>
+              <div class="category-management-head">
+                <h3>自定义分类</h3>
+              </div>
+
+              <div class="category-create-block">
+                <strong>新增一级分类</strong>
+                <div class="category-create-row">
+                  <input
+                    id="newPrimaryName"
+                    type="text"
+                    maxlength="12"
+                    placeholder="一级分类名称"
+                    autocomplete="off"
+                  />
+                  <button class="button button-secondary" id="addPrimaryCategory" type="button">
+                    <i data-lucide="plus" aria-hidden="true"></i>
+                    <span>添加</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="custom-category-list" id="customCategoryList"></div>
+            </section>
+
+            <button class="button button-primary batch-apply" id="batchApply" type="button" disabled>
+              应用分类
+            </button>
+          </aside>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="modal" id="resultDialog">
+      <div class="modal-card">
+        <header class="modal-header">
+          <div>
+            <span class="eyebrow" id="resultEyebrow">账单导入</span>
+            <h2 id="resultTitle">导入完成</h2>
+          </div>
+          <button
+            class="icon-button"
+            id="resultCloseIcon"
+            type="button"
+            aria-label="关闭导入结果"
+            title="关闭"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+        <div id="resultBody"></div>
+        <footer class="modal-actions">
+          <button class="button button-primary" id="resultClose" type="button">完成</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <div class="loading-overlay" id="loadingOverlay" hidden>
+      <div class="loading-card" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <strong>正在读取账单</strong>
+        <span id="loadingDetail">请稍候</span>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./vendor/jszip.min.js"></script>
+    <script src="./vendor/xlsx.full.min.js"></script>
+    <script src="./vendor/lucide.min.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

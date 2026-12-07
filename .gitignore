@@ -1,0 +1,10 @@
+.DS_Store
+.~*
+~$*
+
+# Imported financial statements stay local and must never be committed.
+*.xlsx
+*.xls
+*.csv
+
+node_modules/
