@@ -10,6 +10,16 @@ npm run dev
 
 然后在浏览器中打开终端显示的本地地址。
 
+## Git 自动部署到 Netlify
+
+1. 将仓库推送到 GitHub、GitLab 或 Bitbucket。
+2. 在 Netlify 中选择通过 Git 导入项目。
+3. 构建命令填写 `npm run build`。
+4. 发布目录填写 `dist`。
+
+`netlify.toml` 已包含以上配置。每次向 `main` 分支推送提交，Netlify 都会重新生成
+`dist` 并发布，不需要手动上传 ZIP。
+
 ## 当前范围
 
 - 导入微信 `.xlsx`、支付宝 `.csv` 和建设银行 `.xls` 账单

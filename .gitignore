@@ -6,5 +6,19 @@
 *.xlsx
 *.xls
 *.csv
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.tif
+*.tiff
+*.bmp
+*.pdf
 
 node_modules/
+
+# Generated static release artifacts.
+dist/
+*.zip
+/本地账本-公开网页版/
